@@ -41,12 +41,14 @@ Setting `rtc_use_h264=false`:
 
 | Platform | What's removed | What still works |
 |----------|---------------|-----------------|
-| Linux | FFmpeg software H.264 decode + OpenH264 software encode | VA-API hardware decode (if available) |
+| Linux | FFmpeg software H.264 decode + OpenH264 software encode | VA-API hardware H.264 **encode** only: no H.264 decoder remains (see below) |
 | macOS | OpenH264 software encode + FFmpeg software decode | VideoToolbox hardware H.264 encode/decode (**unconditionally included** regardless of this flag) |
 
 **macOS has zero practical trade-off** — VideoToolbox is always present.
 
-**Linux risk is narrow**: if a remote LiveKit participant sends H.264 and the receiving machine has no hardware decoder (e.g. headless server without VA-API), it can't decode that stream. In practice this doesn't affect us — LiveKit SFUs negotiate codecs, VP8/VP9 are the defaults, and we control the server config.
+**Linux cannot receive H.264 at all.** `webrtc-sys` registers no VA-API decoder (its `src/vaapi/` only holds an encoder), and its NVIDIA decoder is compiled only when `/usr/local/cuda/include/cuda.h` exists at build time, which Miroir's build images lack. With FFmpeg gone, a Linux receiver advertises no H.264 decoder: a remote participant that publishes only H.264 is subscribed but never delivers a frame, and nothing logs an error. Any client publishing to a Director built against this libwebrtc must offer VP8 or VP9.
+
+This bit guests on 2026.10 Directors when the meeting app started publishing H.264 only (miroir-labs/miroir-os#1474).
 
 LiveKit's own non-Rust SDK builds already use `rtc_use_h264=false` — the `COMMON_GN_ARGS` in `webrtc-sdk/webrtc-build/run.py` disables H.264 by default. Only the Rust SDK build scripts enable it via `ffmpeg_branding="Chrome"`.
 
